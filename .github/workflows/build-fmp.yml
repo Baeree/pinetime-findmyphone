@@ -1,0 +1,53 @@
+name: Build find-my-phone firmware
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container:
+      image: infinitime/infinitime-build
+    env:
+      SOURCES_DIR: .
+    steps:
+      - name: Checkout InfiniTime find-phone-v1
+        uses: actions/checkout@v4
+        with:
+          repository: JoeBax/InfiniTime
+          ref: find-phone-v1
+          submodules: recursive
+
+      - name: Install resource build dependencies
+        run: |
+          apt-get update
+          apt-get -y install --no-install-recommends python3-pil
+
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          /opt/build.sh all
+
+      - name: Publish release with DFU
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.16.0-findmyphone
+          name: InfiniTime 1.16.0 + FindMyPhone (find-phone-v1)
+          body: |
+            Prebuilt from JoeBax/InfiniTime branch `find-phone-v1` (commit 6f68b097).
+
+            - `pinetime-mcuboot-app-dfu-1.16.0.zip` - flash this over Bluetooth (Gadgetbridge: PineTime tile -> three dots -> Firmware Update; or `itd dfu <zip>`). Do not unzip.
+            - `pinetime-mcuboot-app-image-1.16.0.bin` - MCUBoot image for SWD/pogo-pin flashing at 0x8000.
+            - `infinitime-resources-1.16.0.zip` - external resources (only needed if your watch has none).
+
+            The watch rings the phone via the standard Immediate Alert Service (0x1802); the phone companion app must expose that service.
+          files: |
+            build/output/pinetime-mcuboot-app-dfu-1.16.0.zip
+            build/output/pinetime-mcuboot-app-image-1.16.0.bin
+            build/output/infinitime-resources-1.16.0.zip
